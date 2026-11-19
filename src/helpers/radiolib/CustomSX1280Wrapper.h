@@ -39,6 +39,17 @@ public:
 
   uint8_t getSpreadingFactor() const override { return ((CustomSX1280 *)_radio)->spreadingFactor; }
 
+  bool setRxBoostedGainMode(bool en) override {
+    ((CustomSX1280 *)_radio)->standby(); // change gain mode outside of RX
+    int16_t status = ((CustomSX1280 *)_radio)->setHighSensitivityMode(en);
+    RadioLibWrapper::idle(); // trigger startReceive()
+    return status == RADIOLIB_ERR_NONE;
+  }
+
+  bool getRxBoostedGainMode() const override {
+    return ((CustomSX1280 *)_radio)->getRxBoostedGainMode();
+  }
+
   virtual void powerOff() override {
     ((CustomSX1280 *)_radio)->sleep(false);
   }
