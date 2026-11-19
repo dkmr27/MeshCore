@@ -3,8 +3,13 @@
 
 #include "PromicroBoard.h"
 
-void PromicroBoard::begin() {    
-    NRF52Board::begin();
+void PromicroBoard::begin() {
+    #ifdef PROMICRO_USEDCDC
+      NRF52BoardDCDC::begin();  // enables the nRF52 DC/DC regulator, board must have regulator fitted
+    #else
+      NRF52Board::begin();
+    #endif
+
     btn_prev_state = HIGH;
   
     pinMode(PIN_VBAT_READ, INPUT);

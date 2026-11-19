@@ -13,8 +13,9 @@
 
 #define VARIANT_MCK       (64000000ul)
 
-#define USE_LFXO      // 32.768 kHz crystal oscillator
-//#define USE_LFRC    // 32.768 kHz RC oscillator
+#ifndef USE_LFXO
+#define USE_LFRC    // Use the 32.768 kHz RC oscillator if we didn't specify the crystal oscillator already
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 // Power
