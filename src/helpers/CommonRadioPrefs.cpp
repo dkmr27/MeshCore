@@ -12,6 +12,15 @@ bool CommonRadioPrefs::getByKey(const char* key, char* value, size_t max_len) {
     snprintf(value, max_len, "%d", (uint32_t)getFEMTxGain());
     return true;
   }
+  // read-only, so boards can restore the configured values after overriding them
+  if (strcmp(key, "tx") == 0) {
+    snprintf(value, max_len, "%d", (int)(int8_t)getTxPower());
+    return true;
+  }
+  if (strcmp(key, "rxgain") == 0) {
+    snprintf(value, max_len, "%d", (uint32_t)getRxGain());
+    return true;
+  }
   return false;
 }
 bool CommonRadioPrefs::setByKey(const char* key, const char* value) {

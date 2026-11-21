@@ -14,9 +14,24 @@ protected:
   KeyValueStore* _prefs = NULL;
   bool fem_lna_enabled = true;
 
+  // "Low power at night": between lpan_start and lpan_end (local hour = UTC + lpan_tz)
+  // the LNA and RX boosted gain are forced off and TX power is capped at LPAN_TX_CAP.
+  bool lpan_enabled = false;
+  uint8_t lpan_start = 0, lpan_end = 6;
+  int8_t lpan_tz = 0;
+  bool lpan_active = false;
+  uint32_t lpan_next_check = 0;
+
+  void applyLna();
+  void applyRadioOverrides();
+  bool lpanInWindow(uint32_t& hour_out);
+  void saveLpan();
+  void formatLpan(char* reply);
+
 public:
   PromicroBoard() : NRF52Board("ProMicro_OTA") {}
   void begin();
+  void loop() override;
 
   // Experimental: switch the E28 front-end LNA (RXEN) off to save ~9.5 mA in RX,
   // at the cost of RX sensitivity. CLI: get/set radio.fem.rxgain on|off (persisted).
