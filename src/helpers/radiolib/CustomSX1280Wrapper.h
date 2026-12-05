@@ -23,6 +23,12 @@ public:
     ((CustomSX1280 *)_radio)->setMaxPayloadMillis(pm.payloadMillis);
   }
   
+  bool lastRxHadCRC() override {
+    bool crc = true;
+    ((CustomSX1280 *)_radio)->getLoRaRxHeaderInfo(NULL, &crc);
+    return crc;
+  }
+
   bool isReceivingPacket() override {
     return ((CustomSX1280 *)_radio)->isReceiving();
   }
@@ -45,6 +51,8 @@ public:
     RadioLibWrapper::idle(); // trigger startReceive()
     return status == RADIOLIB_ERR_NONE;
   }
+
+  bool supportsRxBoostedGain() const override { return true; }
 
   bool getRxBoostedGainMode() const override {
     return ((CustomSX1280 *)_radio)->getRxBoostedGainMode();
