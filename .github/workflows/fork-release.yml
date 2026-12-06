@@ -50,19 +50,23 @@ jobs:
           fi
           echo "FIRMWARE_VERSION=${VERSION}" >> $GITHUB_ENV
 
+      # no DISABLE_DEBUG, like upstream releases: it undefines CFG_DEBUG, which the nRF52 core needs
       - name: Build Firmwares
-        env:
-          DISABLE_DEBUG: '1'
         run: |
           # same env types as upstream releases (build.sh get-*-firmwares-to-build), case-insensitive
           ENVS=$(sed -n 's/^\[env:\([^]]*\)\].*/\1/p' "variants/${{ matrix.variant }}/platformio.ini" \
             | grep -iE '_(repeater|room_server|companion_radio_usb|companion_radio_ble)$')
           echo "Building: $ENVS"
-          # build.sh clears out/ on each call, so build all envs in one call
-          /usr/bin/env bash build.sh build-firmware $ENVS
+          # one build.sh call per env: it stops at the first error and clears out/ on each call,
+          # so collect each env's files in dist/ and carry on past failures
+          mkdir -p dist
           FAILED=""
           for e in $ENVS; do
-            ls out/"$e"-* >/dev/null 2>&1 || FAILED="$FAILED $e"
+            if /usr/bin/env bash build.sh build-firmware "$e" && ls out/"$e"-* >/dev/null 2>&1; then
+              cp out/* dist/
+            else
+              FAILED="$FAILED $e"
+            fi
           done
           if [ -n "$FAILED" ]; then
             echo "### ${{ matrix.variant }}: failed envs:$FAILED" >> $GITHUB_STEP_SUMMARY
@@ -75,7 +79,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: "${{ matrix.variant }}"
-          path: out
+          path: dist
           if-no-files-found: ignore
 
   create-release:
