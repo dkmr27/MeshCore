@@ -1,0 +1,98 @@
+# Builds the fork's own variants and, for a "fork-*" tag, attaches them to a draft release.
+#
+#   git tag fork-v1.19.0-1 && git push origin fork-v1.19.0-1
+#
+# The firmware version is the tag without the "fork-" prefix (e.g. v1.19.0-1).
+# A manual run (Actions -> Fork Release -> Run workflow) builds without making a release.
+name: Fork Release
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'fork-*'
+
+jobs:
+  build:
+    if: github.repository != 'meshcore-dev/MeshCore'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # one job per variant folder; every [env:...] in its platformio.ini is built
+        variant:
+          - promicro_e28
+          - promicro_e80_lr1121
+          - promicro_e80_lr2021
+          - Promicro_LoRa2021F33-2G4
+          - xiao_nrf52_LoRa2021F33-2G4
+          - xiao_s3_LoRa2021F33-2G4
+          - bayckrc_ur500
+          - ebyte_eora_hub
+          - lilygo_t3s3_sx1280
+    steps:
+
+      - name: Clone Repo
+        uses: actions/checkout@v6
+
+      - name: Setup Build Environment
+        uses: ./.github/actions/setup-build-environment
+
+      - name: Set Firmware Version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/fork-* ]]; then
+            VERSION="${GITHUB_REF_NAME#fork-}"
+          else
+            VERSION="$(echo "${GITHUB_REF_NAME}" | tr '/' '-')"
+          fi
+          echo "FIRMWARE_VERSION=${VERSION}" >> $GITHUB_ENV
+
+      - name: Build Firmwares
+        env:
+          DISABLE_DEBUG: '1'
+        run: |
+          ENVS=$(sed -n 's/^\[env:\([^]]*\)\].*/\1/p' "variants/${{ matrix.variant }}/platformio.ini")
+          echo "Building: $ENVS"
+          # build.sh clears out/ on each call, so build all envs in one call
+          /usr/bin/env bash build.sh build-firmware $ENVS
+          FAILED=""
+          for e in $ENVS; do
+            ls out/"$e"-* >/dev/null 2>&1 || FAILED="$FAILED $e"
+          done
+          if [ -n "$FAILED" ]; then
+            echo "### ${{ matrix.variant }}: failed envs:$FAILED" >> $GITHUB_STEP_SUMMARY
+            echo "::error::Failed envs:$FAILED"
+            exit 1
+          fi
+
+      - name: Upload Workflow Artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: "${{ matrix.variant }}"
+          path: out
+          if-no-files-found: ignore
+
+  create-release:
+    needs: build
+    # still release what did build; the release is a draft, so check it before publishing
+    if: always() && startsWith(github.ref, 'refs/tags/fork-')
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Download All Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          path: out
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: "Firmware ${{ github.ref_name }}"
+          body: ""
+          draft: true
+          files: out/*
