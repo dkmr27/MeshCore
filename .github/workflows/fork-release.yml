@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # one job per variant folder; every [env:...] in its platformio.ini is built
+        # one job per variant folder; its repeater, room server and companion (usb/ble) envs are built
         variant:
           - promicro_e28
           - promicro_e80_lr1121
@@ -54,7 +54,9 @@ jobs:
         env:
           DISABLE_DEBUG: '1'
         run: |
-          ENVS=$(sed -n 's/^\[env:\([^]]*\)\].*/\1/p' "variants/${{ matrix.variant }}/platformio.ini")
+          # same env types as upstream releases (build.sh get-*-firmwares-to-build), case-insensitive
+          ENVS=$(sed -n 's/^\[env:\([^]]*\)\].*/\1/p' "variants/${{ matrix.variant }}/platformio.ini" \
+            | grep -iE '_(repeater|room_server|companion_radio_usb|companion_radio_ble)$')
           echo "Building: $ENVS"
           # build.sh clears out/ on each call, so build all envs in one call
           /usr/bin/env bash build.sh build-firmware $ENVS
